@@ -224,6 +224,32 @@ else:
 
 > This policy does **not** apply to one-time startup sleeps (`sleep 5` after `docker compose up`) or to job-status polling intervals where a longer wait is expected by design. It applies strictly to connectivity retries — situations where the code is retrying a request because the previous attempt failed.
 
+## Versioning
+
+This repo is versioned with [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`), starting at **1.0.0**. There's no build artifact or package registry — "the release" is the state of `.claude/skills/`, `data/`, and `scripts/` that a version tag points at in git.
+
+**Where the version lives:**
+- `VERSION` — the current version string only (e.g. `1.0.0`), nothing else
+- `CHANGELOG.md` — one dated entry per version, newest first, loosely [Keep a Changelog](https://keepachangelog.com/) style
+
+**What counts as MAJOR / MINOR / PATCH in a skill-family repo:**
+
+| Bump | Trigger |
+|---|---|
+| **MAJOR** | A breaking change to how an engineer invokes or depends on a skill — renaming/removing a skill or slash command, changing a skill's required argument shape, removing a documented phase/step another skill or a real workflow depends on, restructuring the `data/` Investigation Data Layout incompatibly, or removing/weakening a `Safety Rules` guarantee |
+| **MINOR** | A backward-compatible addition — a new skill, a new phase/step on an existing skill, a new optional capability, a new `.env` variable, a new Safety Rules bullet, or a vendor sync that lands new skills |
+| **PATCH** | A bug fix, a wording/documentation correction, a safety-rule tightening that doesn't change the external contract, a `LOCAL-EXTENSIONS.md` fix, or a routine vendor sync that only updates existing content |
+
+**Not the same thing as `/contribute version-note`:** that command records a *product* behavioral fact about a specific IAP platform version (§7 of `product-capability-reference.md`) — unrelated to this repo's own SemVer. Don't conflate the two.
+
+**Bumping the version:**
+```bash
+scripts/bump-version.sh <major|minor|patch> [-m "short changelog summary"]
+```
+Updates `VERSION` and inserts a new dated entry at the top of `CHANGELOG.md` — it never commits, tags, or pushes on its own; it prints the exact `git add`/`commit`/`tag`/`push` commands to run next. Fill in the changelog bullet(s) before committing if `-m` wasn't given.
+
+**Tagging convention:** annotated tag `v{MAJOR}.{MINOR}.{PATCH}` (e.g. `v1.0.0`) — same explicit-approval expectation as every other state-changing action in this repo before it's pushed.
+
 ## Vendor Sync
 
 Two external skill libraries are vendored into this repo. Neither is a live dependency —

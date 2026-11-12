@@ -134,6 +134,8 @@ Select tickets to contribute (space-separated ticket keys, or 'all' to include a
 
 ### If argument is `version-note`
 
+Note: this records a *product* behavioral fact about a specific IAP platform version (§7 of `product-capability-reference.md`) — it is unrelated to this repo's own semantic version (`VERSION`/`CHANGELOG.md`; see CLAUDE.md's "Versioning" section). Don't conflate the two.
+
 Prompt the engineer to provide:
 ```
 Version note details:
