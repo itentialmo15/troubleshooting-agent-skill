@@ -1170,3 +1170,68 @@ Two separate problems.
 1. Opening the first dropdown sends a request in the Network tab and lists the trees.
 2. The second dropdown's Data mapping lists options and the form saves.
 3. Changing the first dropdown changes the second.
+
+---
+
+### [ISD-9753] Pods fail to start; log shows "Unhandled rejection ... Cannot read properties of null (reading 'versionId')" at GatewayUtils.getphjson (PRELIMINARY)
+
+| Field | Value |
+|-------|-------|
+| **Ticket** | ISD-9753 |
+| **ENG Bug** | ENG-32768 (Ready for Release, fix Platform-6.7.1; first tracked as IPSO-10141) |
+| **Component** | Platform core — Gateway/Integrations startup (`GatewayUtils.getphjson`, `Gateway.loadServices`) |
+| **Platform Version** | 6.5.1 (customer-reported); reproduced on 6.5.1 and 6.6.1 labs (Docker, and EKS with iap-helm 1.13.0) |
+| **Severity** | S1 — outage report (pods would not start); the orphan configuration alone did not stop the process in lab |
+
+**Symptom:**
+Kubernetes pods running Platform 6.5.1 do not come up. The startup log shows `Unhandled rejection` with `TypeError: Cannot read properties of null (reading 'versionId')` at `GatewayUtils.getphjson` (startup.js), and the log then ends.
+
+**Root Cause:**
+Confirmed part: a `service_configs` document with `virtual: true` whose `properties.type` (`<title>:<version>`) has no matching document in `integration_models`. The catch block in `getphjson` reads `model.versionId` on a null model, which raises a TypeError. `Gateway.loadServices` loads all virtual configs with `Promise.all`, so one rejection rejects the whole load and ZERO integrations are loaded. Confirmed by inserting such a document into a lab MongoDB: the exact error is reproduced (Docker 6.5.1 and 6.6.1, EKS 6.5.1).
+Not established: why the customer's pods failed to start. In the lab, startup completes in about 80 seconds and the pod stays Ready (1/1) with 0 restarts, because the rejection handler only logs. In the customer call, removing the 3 newest service configs brought IAP up, but adding them back still let IAP start, so the orphans were not shown to be what blocked startup. An out-of-memory kill reproduces "log just stops with no error": in a 6.5.1 lab, 12 integration models (23.9 MB) at a 6 GiB limit ended in OOMKilled (exit 137) about 45 seconds after start.
+
+**Detection Hints:**
+- The `Unhandled rejection ... reading 'versionId'` line, with integrations missing while the platform reports healthy
+- Find orphans (read-only, in mongosh): `const models = db.integration_models.distinct("versionId"); db.service_configs.find({ virtual: true, "properties.type": { $nin: models } }, { name: 1, "properties.type": 1 }).toArray()`
+- A startup log that ends with no error: check `kubectl describe pod` (or `docker inspect`) for OOMKilled / exit 137 before suspecting code
+- Negative hint: if the query returns nothing, orphaned virtual service configs are not the cause
+
+**Workaround (immediate):**
+1. Take a MongoDB backup, then remove or repair the orphaned service_config, or restore the missing integration model.
+2. If the container was OOMKilled, raise the pod or container memory limit.
+3. Upgrade to a release with the ENG-32768 fix (Platform-6.7.1 per Jira).
+
+**Verification:**
+1. After the pod starts, integrations load and the `Unhandled rejection` line is gone.
+2. The pod is Ready with no restarts and no OOMKilled last state.
+
+---
+
+### [ISD-9799] Studio project Settings page shows no "Details | Access" tabs (access panel missing)
+
+| Field | Value |
+|-------|-------|
+| **Ticket** | ISD-9799 |
+| **ENG Bug** | N/A (UI layout behavior; no defect filed) |
+| **Component** | Automation Studio — project Settings page |
+| **Platform Version** | not stated on the ticket |
+| **Severity** | S3 — a project owner could not manage project access |
+
+**Symptom:**
+A project owner opens a project's Settings page (`.../automation-studio/#/projects/<id>/settings/details`) and sees only "Project Details". The "Details | Access" tab row is missing, so they cannot add editors or operators. They had changed no permissions and it was the same on the dev and production IAP.
+
+**Root Cause:**
+Browser zoom (or a narrow window) hides the tab row; zooming out brings "Details | Access" back. Confirmed by the customer, and reproduced by support on a test instance (the tabs disappear when zoomed in and return one zoom step out). The exact width at which the tabs hide was not measured.
+
+**Detection Hints:**
+- A screenshot with an oversized UI, and a Settings page with no tab row between the Save/Reset toolbar and "Project Details"
+- The same behavior in every environment for the same user (browser-side rather than a permissions problem)
+- Negative hint: if the tabs stay hidden at normal or reduced zoom, check the user's role and the project's membership instead
+
+**Workaround (immediate):**
+1. Zoom the browser out (Ctrl/Cmd and minus) or widen the window until the "Details | Access" tabs appear.
+2. Logging out and using an incognito window do not help.
+
+**Verification:**
+1. The "Details | Access" tabs reappear on the Settings page.
+2. The owner can open the Access tab and set access for the project (the customer confirmed this worked after zooming out).
